@@ -56,7 +56,12 @@ public class UserController {
     @PostMapping("/login")
     public Result login(@RequestBody LoginFormDTO loginForm, HttpSession session){
         // TODO 实现登录功能
-        return Result.fail("功能未完成");
+        try {
+            userService.login(loginForm,session);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        return Result.ok();
     }
 
     /**
