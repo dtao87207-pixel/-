@@ -7,6 +7,7 @@ import com.hmdp.entity.Shop;
 import com.hmdp.mapper.ShopMapper;
 import com.hmdp.service.IShopService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.hmdp.utils.RedisConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -29,7 +30,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
      * @return
      */
     public Result  queryWithId(Long id) {
-        String key="cache_shop_key:" + id;
+        String key= RedisConstants.CACHE_SHOP_KEY + id;
         //在redis中查询是否有该用户信息
         String shopjson = stringRedisTemplate.opsForValue().get(key);
         //有---直接返回
