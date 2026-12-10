@@ -19,12 +19,17 @@ import java.util.Map;
  */
 public class LoginInterceptor implements HandlerInterceptor {
 
-    @Resource
-    private StringRedisTemplate stringRedisTemplate;
+    //构造器注入
+    private final StringRedisTemplate stringRedisTemplate;
+
+    public LoginInterceptor(StringRedisTemplate stringRedisTemplate) {
+        this.stringRedisTemplate = stringRedisTemplate;
+    }
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         //从前端获取token
-        String token=request.getHeader("anthorization");
+        String token=request.getHeader("authorization");
         if(token==null){
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             return false;
