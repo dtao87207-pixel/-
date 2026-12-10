@@ -11,6 +11,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @Component
 public class RefreshTokenInterceptor implements HandlerInterceptor {
@@ -38,6 +39,8 @@ public class RefreshTokenInterceptor implements HandlerInterceptor {
         );
         //将UserDTO保存到UserHolder（即ThreadLocal),并放行
         UserHolder.saveUser(userDTO);
+        //刷新token有效期
+        stringRedisTemplate.expire(token_key,30, TimeUnit.MINUTES);
         return true;
     }
 
