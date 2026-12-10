@@ -25,8 +25,10 @@ public interface IUserService extends IService<User> {
 
     /**
      * 用户登录功能开发
+     *
      * @param loginForm
      * @param session
+     * @return
      */
-    void login(LoginFormDTO loginForm, HttpSession session) throws Exception;
+    String login(LoginFormDTO loginForm, HttpSession session) throws Exception;
 }

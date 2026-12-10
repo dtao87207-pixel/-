@@ -1,6 +1,8 @@
 package com.hmdp.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.bean.copier.CopyOptions;
+import cn.hutool.core.lang.UUID;
 import cn.hutool.core.util.RandomUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -11,11 +13,14 @@ import com.hmdp.mapper.UserMapper;
 import com.hmdp.service.IUserService;
 import com.hmdp.utils.RegexUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import javax.annotation.Resource;
 import javax.servlet.http.HttpSession;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * <p>
@@ -29,6 +34,8 @@ import javax.servlet.http.HttpSession;
 @Slf4j
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IUserService {
 
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;//注入redis
     /**
      * 发送验证码
      * @param phone
@@ -45,8 +52,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         }
         //生成一个六位数的数字验证码
         String code = RandomUtil.randomNumbers(6);
-        //将验证码保存至session
-        session.setAttribute("code", code);
+        //将验证码保存至redis
+        String key="login_code:"+phone;
+        stringRedisTemplate.opsForValue().set(key,code,1, TimeUnit.MINUTES);
         //通过日志输出验证码，模拟短信发送
         log.debug("你的验证码为："+code);
         //返回操作成功
@@ -54,16 +62,19 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
     /**
      * 用户登录功能开发
+     *
      * @param loginForm
      * @param session
+     * @return
      */
-    public void login(LoginFormDTO loginForm, HttpSession session) throws Exception {
+    public String login(LoginFormDTO loginForm, HttpSession session) throws Exception {
         //校验手机号码，虽然在获取验证码的时候已经验证过了，但是登录中还是要验证，因为前端的请求是可以被修改的
         if(RegexUtils.isPhoneInvalid(loginForm.getPhone())){
             throw new Exception("手机号格式错误");
         }
         //获取session中得到验证码
-        Object code = session.getAttribute("code");
+        String key="login_code:"+loginForm.getPhone();
+        Object code = stringRedisTemplate.opsForValue().get(key);
         //校验前端发来的验证码和session中的是否一致
         String code1 = loginForm.getCode();
         if (code1==null||!code1.equals(code)) {
@@ -83,8 +94,24 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                     throw new Exception("注册失败");
                 }
             }
-        //将用户信息保存到Session中（---为了让服务器在后续请求中知道当前用户是谁，识别和验证用户的身份
-        UserDTO userDTO = BeanUtil.copyProperties(user, UserDTO.class);
-        session.setAttribute("user", userDTO);
+        //将用户信息保存到Redis中（---为了让服务器在后续请求中知道当前用户是谁，识别和验证用户的身份
+            //这里是利用哈希进行存储
+
+            UserDTO userDTO =BeanUtil.copyProperties(user,UserDTO.class);
+            //要将UserDTO 转换为Map---- 使用Bean,同时还要将hash中的子和值都转换为字符串
+            Map<String,Object> map = BeanUtil.beanToMap(
+                    userDTO,
+                    new HashMap<>(),
+                    CopyOptions.create()
+                            .setIgnoreNullValue(true)
+                            .setFieldValueEditor(
+                                    (fieldName,fieldValue)->fieldValue.toString()
+                            )
+            );
+            String token = UUID.randomUUID().toString().replaceAll("-","");
+            String tokenKey="login_token:"+token;
+            stringRedisTemplate.opsForHash().putAll(tokenKey,map);
+            stringRedisTemplate.expire(tokenKey, 30, TimeUnit.MINUTES);
+        return token;
     }
 }
