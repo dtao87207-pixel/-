@@ -72,10 +72,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if(RegexUtils.isPhoneInvalid(loginForm.getPhone())){
             throw new Exception("手机号格式错误");
         }
-        //获取session中得到验证码
+        //获取redis中得到验证码
         String key="login_code:"+loginForm.getPhone();
         Object code = stringRedisTemplate.opsForValue().get(key);
-        //校验前端发来的验证码和session中的是否一致
+        //校验前端发来的验证码和redis中的是否一致
         String code1 = loginForm.getCode();
         if (code1==null||!code1.equals(code)) {
             throw  new Exception("验证码失效");
