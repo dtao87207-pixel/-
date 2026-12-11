@@ -1,5 +1,6 @@
 package com.hmdp.service.impl;
 
+import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.hmdp.dto.Result;
@@ -41,13 +42,27 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
             Shop shop = JSONUtil.toBean(shopjson, Shop.class);
             return Result.ok(shop);
         }
-        //没有，且数据不为null，也就是空的说明是空缓存进行判断
+        //没有，且数据不为null，也就是空,说明是空缓存进行判断
         if(shopjson!=null){
             return Result.fail("商铺信息不存在");
         }
 
-        //没有---查数据库
+        //没有---获取互斥锁，查数据库
+        boolean b = trylock(id);
+        //获取锁失败
+        if(!b){
+            //休眠并重试
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+            queryWithId(id);
+        }
+        //获取锁成功
+
         Shop shop = getById(id);
+
         //如果数据库查的是空的话，就缓存空对象
         if(shop==null){
             stringRedisTemplate.opsForValue().set(key, "",2,TimeUnit.MINUTES);
@@ -55,6 +70,8 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         //写入到缓存
         String jsonStr = JSONUtil.toJsonStr(shop);
         stringRedisTemplate.opsForValue().set(key ,jsonStr,30, TimeUnit.MINUTES);
+        //释放锁
+        unlock(id);
         //返回
         return Result.ok(shop);
     }
@@ -79,5 +96,17 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         stringRedisTemplate.delete(key);
         return Result.ok();
 
+    }
+
+
+    //创建锁
+    private boolean trylock(Long id){
+        Boolean aBoolean = stringRedisTemplate.opsForValue().setIfAbsent("lock" + id, "1", 10, TimeUnit.SECONDS);
+        return BooleanUtil.isTrue(aBoolean);
+    }
+
+    //释放锁
+    private void unlock(Long id ){
+        stringRedisTemplate.delete("lock" + id);
     }
 }
