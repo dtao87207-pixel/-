@@ -57,21 +57,44 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
             } catch (InterruptedException e) {
                 throw new RuntimeException(e);
             }
-            queryWithId(id);
+            return queryWithId(id);
         }
         //获取锁成功
+        Shop shop=null;
 
-        Shop shop = getById(id);
 
-        //如果数据库查的是空的话，就缓存空对象
-        if(shop==null){
-            stringRedisTemplate.opsForValue().set(key, "",2,TimeUnit.MINUTES);
+        try {
+
+            //双重检查，查缓存
+             shopjson = stringRedisTemplate.opsForValue().get(key);
+            //有---直接返回
+            if(StrUtil.isNotBlank(shopjson)){
+                shop = JSONUtil.toBean(shopjson, Shop.class);
+                return Result.ok(shop);
+            }
+            //没有，且数据不为null，也就是空,说明是空缓存进行判断
+            if(shopjson!=null){
+                return Result.fail("商铺信息不存在");
+            }
+            //查询数据库
+            shop = getById(id);
+
+            //如果数据库查的是空的话，就缓存空对象
+            if(shop==null){
+                stringRedisTemplate.opsForValue().set(key, "",2,TimeUnit.MINUTES);
+                return Result.fail("商户不存在");
+            }
+            //写入到缓存
+            String jsonStr = JSONUtil.toJsonStr(shop);
+            stringRedisTemplate.opsForValue().set(key ,jsonStr,30, TimeUnit.MINUTES);
+            //释放锁
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            //释放锁
+            unlock(id);
         }
-        //写入到缓存
-        String jsonStr = JSONUtil.toJsonStr(shop);
-        stringRedisTemplate.opsForValue().set(key ,jsonStr,30, TimeUnit.MINUTES);
-        //释放锁
-        unlock(id);
+
         //返回
         return Result.ok(shop);
     }
