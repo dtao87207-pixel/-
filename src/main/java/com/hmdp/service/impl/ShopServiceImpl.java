@@ -41,9 +41,17 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
             Shop shop = JSONUtil.toBean(shopjson, Shop.class);
             return Result.ok(shop);
         }
+        //没有，且数据不为null，也就是空的说明是空缓存进行判断
+        if(shopjson!=null){
+            return Result.fail("商铺信息不存在");
+        }
 
         //没有---查数据库
         Shop shop = getById(id);
+        //如果数据库查的是空的话，就缓存空对象
+        if(shop==null){
+            stringRedisTemplate.opsForValue().set(key, "",2,TimeUnit.MINUTES);
+        }
         //写入到缓存
         String jsonStr = JSONUtil.toJsonStr(shop);
         stringRedisTemplate.opsForValue().set(key ,jsonStr,30, TimeUnit.MINUTES);
