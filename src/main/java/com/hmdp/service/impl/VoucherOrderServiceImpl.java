@@ -2,12 +2,14 @@ package com.hmdp.service.impl;
 
 import com.hmdp.dto.Result;
 import com.hmdp.entity.SeckillVoucher;
+import com.hmdp.entity.Voucher;
 import com.hmdp.entity.VoucherOrder;
 import com.hmdp.mapper.VoucherOrderMapper;
 import com.hmdp.service.IVoucherOrderService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.utils.RedisIDWorker;
 import com.hmdp.utils.UserHolder;
+import org.springframework.data.annotation.CreatedBy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,6 +56,29 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         if(stock <1){
             return Result.fail("该优惠券已领取完毕");
         }
+        Long userid =UserHolder.getUser().getId();
+        //一人一单：
+        synchronized (userid.toString().intern()){
+            //二次代理
+        }
+
+        //返回订单id
+        return CreatedVoucherOrder(voucherId);
+    }
+
+    /**
+     * 具体业务逻辑
+     * @param voucherId
+     * @return
+     */
+    public Result CreatedVoucherOrder(Long voucherId){
+        Long userid = UserHolder.getUser().getId();
+        Integer count = query().eq("userId", userid).eq("voucherId", voucherId).count();
+        if(count > 0){
+            return Result.fail("当前账号的优惠券已被领取");
+        }
+        SeckillVoucher voucher = seckillVoucherService.getById(voucherId);
+        Integer stock = voucher.getStock();
         //4.扣减库存
         seckillVoucherService.update()
                 .setSql("stock=stock-1").eq("voucher_id", voucherId).gt("stock", stock)
@@ -70,7 +95,10 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         voucherOrder.setVoucherId(voucherId);
         //保持到数据库
         save(voucherOrder);
-        //返回订单id
         return Result.ok(id);
     }
+
+
+
+
 }
