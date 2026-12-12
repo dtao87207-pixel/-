@@ -34,35 +34,42 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
      * @return
      */
     public Result  queryWithId(Long id) {
-        String key= RedisConstants.CACHE_SHOP_KEY + id;
-        //在redis中查询是否有该用户信息
-        String shopjson = stringRedisTemplate.opsForValue().get(key);
-        //有---直接返回
-        if(StrUtil.isNotBlank(shopjson)){
-            Shop shop = JSONUtil.toBean(shopjson, Shop.class);
-            return Result.ok(shop);
-        }
-        //没有，且数据不为null，也就是空,说明是空缓存进行判断
-        if(shopjson!=null){
-            return Result.fail("商铺信息不存在");
-        }
 
-        //没有---获取互斥锁，查数据库
-        boolean b = trylock(id);
-        //获取锁失败
-        if(!b){
-            //休眠并重试
-            try {
-                Thread.sleep(10);
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
+        //设置存入redis的key
+        String key= RedisConstants.CACHE_SHOP_KEY + id;
+
+        //在redis中查询是否有该用户信息
+        String shopjson = null;//字符串类
+
+        //循环，避免获取锁的过程使用递归造成的栈溢出
+        for (int i=0;i<50;i++) {
+            //从缓存中获取目标信息
+            shopjson = stringRedisTemplate.opsForValue().get(key);
+            //有---直接返回
+            if(StrUtil.isNotBlank(shopjson)){
+                Shop shop = JSONUtil.toBean(shopjson, Shop.class);
+                return Result.ok(shop);
             }
-            return queryWithId(id);
+            //没有，且数据不为null，也就是空,说明是空缓存进行判断
+            if(shopjson!=null){
+                return Result.fail("商铺信息不存在");
+            }
+            //没有---获取互斥锁，查数据库
+            boolean b = trylock(id);
+            //获取锁失败
+            if(!b){
+                //休眠并重试
+                try {
+                    Thread.sleep(10);
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
+                }
+                continue;
+            }
         }
+        
         //获取锁成功
         Shop shop=null;
-
-
         try {
 
             //双重检查，查缓存
@@ -88,9 +95,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
             String jsonStr = JSONUtil.toJsonStr(shop);
             stringRedisTemplate.opsForValue().set(key ,jsonStr,30, TimeUnit.MINUTES);
             //释放锁
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        } finally {
+        }  finally {
             //释放锁
             unlock(id);
         }
