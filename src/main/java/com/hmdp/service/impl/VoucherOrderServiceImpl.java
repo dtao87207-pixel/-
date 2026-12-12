@@ -9,6 +9,7 @@ import com.hmdp.service.IVoucherOrderService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.utils.RedisIDWorker;
 import com.hmdp.utils.UserHolder;
+import org.springframework.aop.framework.AopContext;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,7 +33,6 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     private RedisIDWorker redisIDWorker;
 
     @Override
-    @Transactional
     public Result getOrderId(Long voucherId) {
         //1.查询优惠券是否存在
         SeckillVoucher voucher = seckillVoucherService.getById(voucherId);
@@ -60,10 +60,13 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         //一人一单：
         synchronized (userid.toString().intern()){
             //二次代理
+            IVoucherOrderService proxy=
+                    (IVoucherOrderService) AopContext.currentProxy();
+            //返回订单id
+            return proxy.CreatedVoucherOrder(voucherId);
         }
 
-        //返回订单id
-        return CreatedVoucherOrder(voucherId);
+
     }
 
     /**
@@ -71,9 +74,10 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
      * @param voucherId
      * @return
      */
+    @Transactional
     public Result CreatedVoucherOrder(Long voucherId){
         Long userid = UserHolder.getUser().getId();
-        Integer count = query().eq("userId", userid).eq("voucherId", voucherId).count();
+        Integer count = query().eq("user_id", userid).eq("voucher_id", voucherId).count();
         if(count > 0){
             return Result.fail("当前账号的优惠券已被领取");
         }
@@ -81,7 +85,7 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         Integer stock = voucher.getStock();
         //4.扣减库存
         seckillVoucherService.update()
-                .setSql("stock=stock-1").eq("voucher_id", voucherId).gt("stock", stock)
+                .setSql("stock=stock-1").eq("voucher_id", voucherId).gt("stock", 0)
                 .update();
         //创建订单
         VoucherOrder voucherOrder = new VoucherOrder();
