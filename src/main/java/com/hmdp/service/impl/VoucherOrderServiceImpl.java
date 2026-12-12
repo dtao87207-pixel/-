@@ -81,12 +81,13 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         if(count > 0){
             return Result.fail("当前账号的优惠券已被领取");
         }
-        SeckillVoucher voucher = seckillVoucherService.getById(voucherId);
-        Integer stock = voucher.getStock();
         //4.扣减库存
-        seckillVoucherService.update()
+        boolean success = seckillVoucherService.update()
                 .setSql("stock=stock-1").eq("voucher_id", voucherId).gt("stock", 0)
                 .update();
+        if(!success){
+            return Result.fail("库存不足");
+        }
         //创建订单
         VoucherOrder voucherOrder = new VoucherOrder();
         //4.1 设置订单id
@@ -98,7 +99,10 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         //4.3 设置优惠券id
         voucherOrder.setVoucherId(voucherId);
         //保持到数据库
-        save(voucherOrder);
+
+        if(!save(voucherOrder)){
+            throw new RuntimeException("订单创建失败");
+        }
         return Result.ok(id);
     }
 
