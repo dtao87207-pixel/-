@@ -1,10 +1,18 @@
 package com.hmdp.service.impl;
 
+import com.hmdp.dto.Result;
+import com.hmdp.entity.SeckillVoucher;
 import com.hmdp.entity.VoucherOrder;
 import com.hmdp.mapper.VoucherOrderMapper;
 import com.hmdp.service.IVoucherOrderService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.hmdp.utils.RedisIDWorker;
+import com.hmdp.utils.UserHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import javax.annotation.Resource;
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -16,5 +24,51 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, VoucherOrder> implements IVoucherOrderService {
+    @Resource
+    private SeckillVoucherServiceImpl seckillVoucherService;
+    @Resource
+    private RedisIDWorker redisIDWorker;
 
+    @Override
+    @Transactional
+    public Result getOrderId(Long voucherId) {
+        //1.查询优惠券是否存在
+        SeckillVoucher voucher = seckillVoucherService.getById(voucherId);
+        //1.1不存在，返回失败
+        if(voucher == null){
+            return Result.fail("该优惠券不存在");
+        }
+        //2.1优惠券时间是否开始
+        LocalDateTime createTime = voucher.getBeginTime();
+        //2.1.1未开始，返回失败
+        if(createTime.isAfter(LocalDateTime.now())){
+            return Result.fail("优惠券时间还没开始");
+        }
+        //2.2优惠券是否结束
+        if(voucher.getEndTime().isBefore(LocalDateTime.now())){
+            return Result.fail("优惠券领取时间已截至");
+        }
+        //3判断优惠券库存是否充足
+        Integer stock = voucher.getStock();
+        //3.1不充足，返回失败
+        if(stock <1){
+            return Result.fail("该优惠券已领取完毕");
+        }
+        //4.扣减库存
+        seckillVoucherService.update().setSql("stock=stock-1").eq("voucher_id", voucherId).update();
+        //创建订单
+        VoucherOrder voucherOrder = new VoucherOrder();
+        //4.1 设置订单id
+        long id = redisIDWorker.RedisId("order");
+        voucherOrder.setId(id);
+        //4.2 设置用户id
+        Long userID = UserHolder.getUser().getId();
+        voucherOrder.setUserId(userID);
+        //4.3 设置优惠券id
+        voucherOrder.setVoucherId(voucherId);
+        //保持到数据库
+        save(voucherOrder);
+        //返回订单id
+        return Result.ok(id);
+    }
 }
