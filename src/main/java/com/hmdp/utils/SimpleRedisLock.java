@@ -7,13 +7,16 @@ import java.util.concurrent.TimeUnit;
 
 public class SimpleRedisLock implements Ilock{
 
-    private StringRedisTemplate stringRedisTemplate;
+    private final StringRedisTemplate stringRedisTemplate;
 
-    private String name;
+    private final String name;
 
     private final String  KEY_NAME="lock";
 
-    public SimpleRedisLock(String name,StringRedisTemplate stringRedisTemplate) {};
+    public SimpleRedisLock(String name,StringRedisTemplate stringRedisTemplate) {
+        this.stringRedisTemplate = stringRedisTemplate;
+        this.name = name;
+    };
 
     @Override
     public boolean trylock(long timeout) {

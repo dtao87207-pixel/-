@@ -66,11 +66,11 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
             //这里需要注意的是在集群环境下synchronized的锁没有用，要使用分布式锁来进行控制
         SimpleRedisLock simpleRedisLock = new SimpleRedisLock("order"+userid,stringRedisTemplate);
 
+        boolean b = simpleRedisLock.trylock(10);
+        if(!b){
+            return Result.fail("一个用户只能领取一次");
+        }
         try {
-            boolean b = simpleRedisLock.trylock(10);
-            if(!b){
-                return Result.fail("一个用户只能领取一次");
-            }
             //二次代理
             IVoucherOrderService proxy=
                     (IVoucherOrderService) AopContext.currentProxy();
