@@ -8,9 +8,12 @@ import com.hmdp.mapper.VoucherOrderMapper;
 import com.hmdp.service.IVoucherOrderService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.utils.RedisIDWorker;
+import com.hmdp.utils.SimpleRedisLock;
 import com.hmdp.utils.UserHolder;
 import org.springframework.aop.framework.AopContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +34,8 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     private SeckillVoucherServiceImpl seckillVoucherService;
     @Resource
     private RedisIDWorker redisIDWorker;
+    @Autowired
+    private StringRedisTemplate  stringRedisTemplate;
 
     @Override
     public Result getOrderId(Long voucherId) {
@@ -58,12 +63,21 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         }
         Long userid =UserHolder.getUser().getId();
         //一人一单：
-        synchronized (userid.toString().intern()){
+            //这里需要注意的是在集群环境下synchronized的锁没有用，要使用分布式锁来进行控制
+        SimpleRedisLock simpleRedisLock = new SimpleRedisLock("order"+userid,stringRedisTemplate);
+
+        try {
+            boolean b = simpleRedisLock.trylock(10);
+            if(!b){
+                return Result.fail("一个用户只能领取一次");
+            }
             //二次代理
             IVoucherOrderService proxy=
                     (IVoucherOrderService) AopContext.currentProxy();
             //返回订单id
             return proxy.CreatedVoucherOrder(voucherId);
+        } finally {
+            simpleRedisLock.unlock();
         }
 
 
