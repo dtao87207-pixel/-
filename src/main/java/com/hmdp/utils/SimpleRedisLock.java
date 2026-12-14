@@ -30,9 +30,9 @@ public class SimpleRedisLock implements Ilock{
     @Override
     public void unlock() {
         //获取线程标识
-        String id =ID_NAME + Thread.currentThread().getId(); 
+        String id =ID_NAME + Thread.currentThread().getId();
         //获取锁中的线程标识
-        String redis_id=stringRedisTemplate.opsForValue().get(KEY_NAME + id);
+        String redis_id=stringRedisTemplate.opsForValue().get(KEY_NAME + name);
         if(id.equals(redis_id)) {
             stringRedisTemplate.delete(KEY_NAME + name);
         }
