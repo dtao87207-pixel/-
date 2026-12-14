@@ -14,7 +14,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IVoucherOrderService extends IService<VoucherOrder> {
 
-    Result getOrderId(Long voucherId);
+    Result getOrderId(Long voucherId) throws InterruptedException;
 
     Result CreatedVoucherOrder(Long  voucherId);
 }

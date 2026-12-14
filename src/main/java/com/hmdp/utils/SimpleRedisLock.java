@@ -17,11 +17,12 @@ public class SimpleRedisLock implements Ilock{
 
     private final String  KEY_NAME="lock";
     private final String  ID_NAME= UUID.randomUUID().toString()+"-";
+
     private static final DefaultRedisScript<Long> UNLOCKSCRIPT;
     static {
         UNLOCKSCRIPT=new DefaultRedisScript<>();
         UNLOCKSCRIPT.setLocation(new ClassPathResource("unlockscript.lua"));//明确脚本的位置
-        UNLOCKSCRIPT.setResultType(Long.class);
+        UNLOCKSCRIPT.setResultType(Long.class);//返回结果
     }
 
     public SimpleRedisLock(String name,StringRedisTemplate stringRedisTemplate) {

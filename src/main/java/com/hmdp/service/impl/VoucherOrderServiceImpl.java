@@ -1,5 +1,6 @@
 package com.hmdp.service.impl;
 
+import com.hmdp.config.RedissonConfig;
 import com.hmdp.dto.Result;
 import com.hmdp.entity.SeckillVoucher;
 import com.hmdp.entity.Voucher;
@@ -10,6 +11,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.utils.RedisIDWorker;
 import com.hmdp.utils.SimpleRedisLock;
 import com.hmdp.utils.UserHolder;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.aop.framework.AopContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.annotation.CreatedBy;
@@ -18,7 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
+import java.sql.Time;
 import java.time.LocalDateTime;
+import java.util.concurrent.TimeUnit;
 
 /**
  * <p>
@@ -36,9 +41,13 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     private RedisIDWorker redisIDWorker;
     @Autowired
     private StringRedisTemplate  stringRedisTemplate;
+    @Autowired
+    private RedissonConfig redissonConfig;
+    @Autowired
+    private RedissonClient redissonClient;
 
     @Override
-    public Result getOrderId(Long voucherId) {
+    public Result getOrderId(Long voucherId) throws InterruptedException {
         //1.查询优惠券是否存在
         SeckillVoucher voucher = seckillVoucherService.getById(voucherId);
         //1.1不存在，返回失败
@@ -64,9 +73,8 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         Long userid =UserHolder.getUser().getId();
         //一人一单：
             //这里需要注意的是在集群环境下synchronized的锁没有用，要使用分布式锁来进行控制
-        SimpleRedisLock simpleRedisLock = new SimpleRedisLock("order"+userid,stringRedisTemplate);
-
-        boolean b = simpleRedisLock.trylock(10);
+        RLock lock = redissonClient.getLock("order" + userid);
+        boolean b = lock.tryLock(1,10,TimeUnit.SECONDS);
         if(!b){
             return Result.fail("一个用户只能领取一次");
         }
@@ -77,7 +85,7 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
             //返回订单id
             return proxy.CreatedVoucherOrder(voucherId);
         } finally {
-            simpleRedisLock.unlock();
+            lock.unlock();
         }
 
 
