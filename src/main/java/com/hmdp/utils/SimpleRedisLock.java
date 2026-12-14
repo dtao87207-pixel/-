@@ -7,7 +7,6 @@ import java.util.concurrent.TimeUnit;
 
 public class SimpleRedisLock implements Ilock{
 
-    @Autowired
     private StringRedisTemplate stringRedisTemplate;
 
     private String name;
