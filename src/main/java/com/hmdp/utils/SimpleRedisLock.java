@@ -19,7 +19,7 @@ public class SimpleRedisLock implements Ilock{
     public boolean trylock(long timeout) {
         long id = Thread.currentThread().getId();
         Boolean success = stringRedisTemplate.opsForValue().setIfAbsent(KEY_NAME + name, id + "", timeout, TimeUnit.SECONDS);
-        return success;
+        return Boolean.TRUE.equals(success);
     }
 
     @Override
