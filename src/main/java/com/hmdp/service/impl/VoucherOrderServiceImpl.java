@@ -63,7 +63,7 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
                     //处理订单
                     handlerVoucherOrder(voucherOrder);
                 } catch (Exception e) {
-                    return;
+                    log.error("订单处理异常",e);
                 }
             }
         }
@@ -111,9 +111,9 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         Long execute = stringRedisTemplate.execute(
                 SECKILL_SCRIPT,
                 Collections.emptyList(),
-                userId.toString(),
-                voucherId.toString()
-        );
+                voucherId.toString(),
+                userId.toString()
+                );
 
         //2.判断秒杀资格
         int result = execute.intValue();
