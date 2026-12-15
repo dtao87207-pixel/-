@@ -15,6 +15,6 @@ public class RedissonConfig {
         Config config = new Config();
         //添加redis的地址，
         config.useSingleServer().setAddress("redis://127.0.0.1:6379");
-        return Redisson.create();
+        return Redisson.create(config);
     }
 }

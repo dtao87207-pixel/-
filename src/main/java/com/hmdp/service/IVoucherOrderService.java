@@ -16,5 +16,5 @@ public interface IVoucherOrderService extends IService<VoucherOrder> {
 
     Result getOrderId(Long voucherId) throws InterruptedException;
 
-    Result CreatedVoucherOrder(Long  voucherId);
+    void     CreatedVoucherOrder(VoucherOrder voucherId);
 }

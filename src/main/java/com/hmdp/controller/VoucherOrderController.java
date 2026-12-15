@@ -26,6 +26,10 @@ public class VoucherOrderController {
     private VoucherOrderServiceImpl voucherOrderService;
     @PostMapping("seckill/{id}")
     public Result seckillVoucher(@PathVariable("id") Long voucherId) {
-        return voucherOrderService.getOrderId(voucherId);
+        try {
+            return voucherOrderService.getOrderId(voucherId);
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
     }
 }
