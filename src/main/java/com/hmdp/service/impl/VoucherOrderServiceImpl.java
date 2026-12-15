@@ -45,50 +45,14 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
 
     //定义代理对象
     private IVoucherOrderService proxy;
-
-
     //生成阻塞队列
     private final BlockingQueue<VoucherOrder> orderTasks=new ArrayBlockingQueue<>(1024*1024);
 
-    //创建线程池
-    private static final ExecutorService SECKILL_ORDER_EXECUTOR= Executors .newSingleThreadExecutor();
-    //定义线程的执行任务
-    private class VoucherOrderHandler implements Runnable {
 
-        public void run(){
-            while (true){
-                //从阻塞队列中获取订单
-                try {
-                    VoucherOrder voucherOrder = orderTasks.take();
-                    //处理订单
-                    handlerVoucherOrder(voucherOrder);
-                } catch (Exception e) {
-                    log.error("订单处理异常",e);
-                }
-            }
-        }
 
-        private void handlerVoucherOrder(VoucherOrder voucherOrder) {
-            //获取用户id
-            Long userId = voucherOrder.getUserId();
-            //获取分布式锁
-            RLock lock = redissonClient.getLock("order" + userId);
-        lock.lock();
-
-        try {
-           proxy.CreatedVoucherOrder(voucherOrder);
-        } finally {
-            lock.unlock();
-        }
-        }
-    }
-    //启动后台进程
-    @PostConstruct
-    public void init(){
-        SECKILL_ORDER_EXECUTOR.submit(new VoucherOrderHandler());
-    }
-
-    //将Lua转换为可执行的类
+    /**
+     * 将Lua转换为可执行的类
+     */
     private static final DefaultRedisScript<Long> SECKILL_SCRIPT;
     static {
         SECKILL_SCRIPT = new DefaultRedisScript<>();
@@ -97,6 +61,57 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         );
         SECKILL_SCRIPT.setResultType(Long.class);
     }
+
+
+
+
+
+
+    //创建线程池
+    private static final ExecutorService SECKILL_ORDER_EXECUTOR= Executors .newSingleThreadExecutor();
+
+
+    //定义线程的执行任务
+    private class VoucherOrderHandler implements Runnable {
+
+        public void run() {
+            while (true) {
+                //从阻塞队列中获取订单
+                try {
+                    VoucherOrder voucherOrder = orderTasks.take();
+                    //处理订单
+                    handlerVoucherOrder(voucherOrder);
+                } catch (Exception e) {
+                    log.error("订单处理异常", e);
+                }
+            }
+        }
+    }
+        //启动后台进程
+        @PostConstruct
+        public void init(){
+            SECKILL_ORDER_EXECUTOR.submit(new VoucherOrderHandler());
+        }
+
+        private void handlerVoucherOrder(VoucherOrder voucherOrder) {
+            //获取用户id
+            Long userId = voucherOrder.getUserId();
+            //获取分布式锁使用Redisson
+            RLock lock = redissonClient.getLock("order" + userId);
+        lock.lock();
+
+        try {
+           proxy.CreatedVoucherOrder(voucherOrder);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+
+
+
+
+
 
     /**
      * Redis下的资格判断,预扣库存,以及订单生成
@@ -137,7 +152,9 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
 
         @Transactional
     public void CreatedVoucherOrder(VoucherOrder voucherOrder){
-        Long userid = voucherOrder.getUserId();//由于是异步线程,所以不能够从Thread中获取了
+
+        //由于是异步线程,所以不能够从Thread中获取了,而是从传入的对象获取
+        Long userid = voucherOrder.getUserId();
             Long voucherId = voucherOrder.getVoucherId();
 
         Integer count = query().eq("user_id", userid).eq("voucher_id", voucherId).count();
@@ -214,6 +231,7 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
 //     */
 //    @Transactional
 //    public Result CreatedVoucherOrder(Long voucherId){
+        //判断当前用户是否领取过
 //        Long userid = UserHolder.getUser().getId();
 //        Integer count = query().eq("user_id", userid).eq("voucher_id", voucherId).count();
 //        if(count > 0){
