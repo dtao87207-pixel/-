@@ -8,6 +8,7 @@
 --1.获取参数
 local voucherId=ARGV[1]
 local userId=ARGV[2]
+local orderId=ARGV[3]
 
 --2.拼接Redis key
 local stockKey='seckill:stock:'..voucherId
@@ -30,5 +31,11 @@ redis.call('incrby',stockKey,-1)
 
 --3.4记录用户购买资格
 redis.call('sadd',orderKey,userId)
+
+--增加发送消息操作
+redis.call('XADD','stream.orders','*',
+    'userId',userId,
+    'voucherId',vourcherId,
+    'id',orderId)
 
 return 0
