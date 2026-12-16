@@ -80,6 +80,7 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         public void run() {
             while (true) {
                 //从阻塞队列中获取订单
+                handlePendingList();
                 try {
                     //使用Redis Stream获取消息
                     List<MapRecord<String, Object, Object>> list =
@@ -204,6 +205,8 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         Long userId = UserHolder.getUser().getId();
         //生成订单Id
         Long id =redisIDWorker.RedisId("order");
+        //4.获取代理对象
+        proxy=(IVoucherOrderService) AopContext.currentProxy();
         //1.执行Lua脚本
         Long execute = stringRedisTemplate.execute(
                 SECKILL_SCRIPT,
@@ -218,8 +221,6 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         if(result!=0){
             return Result.fail(result ==1?"库存不足":"不能重复下单");
         }
-        //4.获取代理对象
-        proxy=(IVoucherOrderService) AopContext.currentProxy();
         //6.返回订单号
         return Result.ok(id);
     }

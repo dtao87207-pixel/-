@@ -35,7 +35,7 @@ redis.call('sadd',orderKey,userId)
 --增加发送消息操作
 redis.call('XADD','stream.orders','*',
     'userId',userId,
-    'voucherId',vourcherId,
+    'voucherId',voucherId,
     'id',orderId)
 
 return 0
