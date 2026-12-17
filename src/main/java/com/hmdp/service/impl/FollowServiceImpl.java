@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -51,18 +52,21 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
             follow.setUserId(userId);
             follow.setFollowUserId(id);
             follow.setCreateTime(LocalDateTime.now());
-            save(follow);
-
-            //存入Redis,存入的是被关注者
-            stringRedisTemplate.opsForSet().add(KEY,id.toString());
+            boolean save = save(follow);
+            if(save){
+                //存入Redis,存入的是被关注者
+                stringRedisTemplate.opsForSet().add(KEY,id.toString());
+            }
         }else {
             //移出Mysql
             QueryWrapper<Follow> queryWrapper = new QueryWrapper<>();
             queryWrapper.eq("follow_user_id", id);
             queryWrapper.eq("user_id", userId);
-            remove(queryWrapper);
-            //删除redis
-            stringRedisTemplate.opsForSet().remove(KEY,id.toString());
+            boolean remove = remove(queryWrapper);
+            if (remove) {
+                //删除redis
+                stringRedisTemplate.opsForSet().remove(KEY,id.toString());
+            }
         }
         return Result.ok();
     }
@@ -95,8 +99,8 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
         String KEY2 ="follow:userId"+id;//对方的账号
         Set<String> intersect = stringRedisTemplate.opsForSet().intersect(KEY1, KEY2);
         //判断不为空
-        if (intersect.isEmpty()){
-            return Result.ok("没有共同关注的达人");
+        if (intersect==null||intersect.isEmpty()){
+            return Result.ok(Collections.emptyList());
         }
         //将类型转换为Long
         List<Long> list = intersect.stream().map(Long::valueOf).collect(Collectors.toList());
