@@ -33,7 +33,12 @@ public class FollowController {
      * 查询是否被关注
      */
     @GetMapping("/or/not/{id}")
-    public Result isFollow(Long followId) {
+    public Result isFollow(@PathVariable("id") Long followId) {
         return followServiceImpl.isFollow(followId);
+    }
+
+    @GetMapping("/common/{id}")
+    public Result followCommon(@PathVariable("id") Long id) {
+        return followServiceImpl.followCommon(id);
     }
 }

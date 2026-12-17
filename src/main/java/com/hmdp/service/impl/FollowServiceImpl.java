@@ -1,8 +1,12 @@
 package com.hmdp.service.impl;
 
+import cn.hutool.core.bean.BeanUtil;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.hmdp.dto.Result;
+import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Follow;
+import com.hmdp.entity.User;
 import com.hmdp.mapper.FollowMapper;
 import com.hmdp.service.IFollowService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -12,6 +16,9 @@ import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -26,6 +33,8 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;
+    @Resource
+    private UserServiceImpl userServiceImpl;
 
     /**
      * 开始关注与取消关注
@@ -40,12 +49,12 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
         if(isFollow){
             Follow follow = new Follow();
             follow.setUserId(userId);
-            follow.setFollowUserId(userId);
+            follow.setFollowUserId(id);
             follow.setCreateTime(LocalDateTime.now());
             save(follow);
 
-            //存入Redis
-            stringRedisTemplate.opsForSet().add(KEY,follow.toString());
+            //存入Redis,存入的是被关注者
+            stringRedisTemplate.opsForSet().add(KEY,id.toString());
         }else {
             //移出Mysql
             QueryWrapper<Follow> queryWrapper = new QueryWrapper<>();
@@ -53,7 +62,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
             queryWrapper.eq("user_id", userId);
             remove(queryWrapper);
             //删除redis
-            stringRedisTemplate.opsForSet().remove(KEY);
+            stringRedisTemplate.opsForSet().remove(KEY,id.toString());
         }
         return Result.ok();
     }
@@ -65,11 +74,36 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
         Long userId = UserHolder.getUser().getId();
         //在redis中获取数据
         String KEY ="follow:userId"+userId;
-        Boolean success = stringRedisTemplate.opsForSet().isMember(KEY, followId);
+        Boolean success = stringRedisTemplate.opsForSet().isMember(KEY, followId.toString());
         if (success){
             return Result.ok(true);
         }else {
             return Result.ok(false);
         }
+    }
+
+    /**
+     * 展示共同关注
+     *
+     */
+    @Override
+    public Result followCommon(Long id) {
+        //获取用户ID
+        Long userId = UserHolder.getUser().getId();
+        //设置Set Key
+        String KEY1 ="follow:userId"+userId;//我方的账号
+        String KEY2 ="follow:userId"+id;//对方的账号
+        Set<String> intersect = stringRedisTemplate.opsForSet().intersect(KEY1, KEY2);
+        //判断不为空
+        if (intersect.isEmpty()){
+            return Result.ok("没有共同关注的达人");
+        }
+        //将类型转换为Long
+        List<Long> list = intersect.stream().map(Long::valueOf).collect(Collectors.toList());
+
+        //利用得到的id,查表，并组成List，返回
+        List<User> userList = userServiceImpl.listByIds(list);
+        List<UserDTO> userDTOS = BeanUtil.copyToList(userList, UserDTO.class);
+        return  Result.ok(userDTOS);
     }
 }
