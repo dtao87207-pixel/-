@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
+import com.hmdp.entity.BlogComments;
 import com.hmdp.entity.User;
+import com.hmdp.service.IBlogCommentsService;
 import com.hmdp.service.IBlogService;
 import com.hmdp.service.IUserService;
 import com.hmdp.utils.SystemConstants;
@@ -31,7 +33,14 @@ public class BlogController {
     private IBlogService blogService;
     @Resource
     private IUserService userService;
+    @Resource
+    private IBlogCommentsService blogCommentsService;
 
+    /**
+     * 发布笔记
+     * @param blog
+     * @return
+     */
     @PostMapping
     public Result saveBlog(@RequestBody Blog blog) {
         // 获取登录用户
@@ -42,6 +51,29 @@ public class BlogController {
         // 返回id
         return Result.ok(blog.getId());
     }
+
+    @GetMapping("/{id}")
+    public Result queryBolgById(@PathVariable Long id) {
+        //查询是否存在该笔记
+        Blog blog = blogService.getById(id);
+        if(blog == null) {
+            return Result.fail("该笔记不存在");
+        }
+        //获取用户Id
+
+        Long userId = blog.getUserId();
+        //根据userid，查user表
+        User user = userService.getById(userId);
+        String nickName = user.getNickName();
+        String icon = user.getIcon();
+
+        blog.setIcon(icon);
+        blog.setName(nickName);
+        //返回完整的blog对象
+        return Result.ok(blog);
+    }
+
+
 
     @PutMapping("/like/{id}")
     public Result likeBlog(@PathVariable("id") Long id) {

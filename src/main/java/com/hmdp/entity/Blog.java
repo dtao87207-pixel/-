@@ -92,4 +92,9 @@ public class Blog implements Serializable {
     private LocalDateTime updateTime;
 
 
+    public Blog(Long userId, String nickName, String icon) {
+        this.userId = userId;
+        this.name = nickName;
+        this.icon = icon;
+    }
 }
