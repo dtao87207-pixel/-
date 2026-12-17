@@ -164,7 +164,7 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     @Override
     public Result quertBlogOfFollow(Long max, Integer offset) {
         Long userId = UserHolder.getUser().getId();
-        String key=Key+userId;
+        String key=FEED_KEY+userId;
         Set<ZSetOperations.TypedTuple<String>> typedTuples = stringRedisTemplate.opsForZSet().reverseRangeByScoreWithScores(key, 0, max, offset, 2);
         if(typedTuples==null){
             return null;
@@ -186,10 +186,21 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
                 os=1;
             }
         }
+        if(minTime==max){
+            os+=offset;
+        }
         List<Blog> blogs = listByIds(ids);
         blogs.sort(Comparator.comparing(
                 blog->ids.indexOf((blog.getId()))
         ));
+        for(Blog blog:blogs){
+            User user=userServiceImpl.getById(blog.getUserId());
+            if(user!=null){
+                blog.setName(user.getNickName());
+                blog.setIcon(user.getIcon());
+            }
+            blog.setIsLike(isLike(blog.getId()));
+        }
         ScrollResult scrollResult = new ScrollResult();
         scrollResult.setList(blogs);
         scrollResult.setOffset(os);
