@@ -2,6 +2,7 @@ package com.hmdp.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.hmdp.dto.Result;
+import com.hmdp.dto.ScrollResult;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
 import com.hmdp.entity.Follow;
@@ -13,10 +14,12 @@ import com.hmdp.utils.UserHolder;
 import org.apache.tomcat.jni.Local;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -39,6 +42,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     private  UserServiceImpl userServiceImpl;
     //构建redis Key
     String Key = "blog:liked:";
+    //构建FReed Key
+    private static final String FEED_KEY = "feed:";
     @Autowired
     private FollowServiceImpl followServiceImpl;
 
@@ -149,8 +154,46 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
 
         //遍历所有粉丝，给所有粉丝写入收件箱
         for(Follow list:followUserId){
-            stringRedisTemplate.opsForZSet().add(Key+list.getId(),blog.getId().toString(),System.currentTimeMillis());
+            stringRedisTemplate.opsForZSet().add(FEED_KEY+list.getUserId(),blog.getId().toString(),System.currentTimeMillis());
         }
         return Result.ok(blog.getId());
+    }
+    /**
+     * Feed流动分页代码开发
+     */
+    @Override
+    public Result quertBlogOfFollow(Long max, Integer offset) {
+        Long userId = UserHolder.getUser().getId();
+        String key=Key+userId;
+        Set<ZSetOperations.TypedTuple<String>> typedTuples = stringRedisTemplate.opsForZSet().reverseRangeByScoreWithScores(key, 0, max, offset, 2);
+        if(typedTuples==null){
+            return null;
+        }
+        List<Long> ids=new ArrayList<>();
+        long minTime=0;
+        int os=0;//上一页偏移量
+        for(ZSetOperations.TypedTuple<String> tuple:typedTuples){
+            //获取笔记id
+            ids.add(Long.valueOf(tuple.getValue()));
+            //获取时间戳
+            long time=tuple.getScore().longValue();
+
+            //计算最小时间戳
+            if(minTime ==time){
+                os++;
+            }else{
+                minTime=time;
+                os=1;
+            }
+        }
+        List<Blog> blogs = listByIds(ids);
+        blogs.sort(Comparator.comparing(
+                blog->ids.indexOf((blog.getId()))
+        ));
+        ScrollResult scrollResult = new ScrollResult();
+        scrollResult.setList(blogs);
+        scrollResult.setOffset(os);
+        scrollResult.setMinTime(minTime);
+        return Result.ok(scrollResult);
     }
 }

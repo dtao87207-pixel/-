@@ -129,4 +129,14 @@ public class BlogController {
     }
 
 
+    /**
+     * Feed流滚动分页代码开发
+     */
+    @GetMapping("/of/follow")
+    public Result queryBlogOfFollow(@RequestParam("lastID") Long max,
+                                    @RequestParam(value ="offset",defaultValue="0") Integer offset) {
+        return blogService.quertBlogOfFollow(max,offset);
+    }
+
+
 }
