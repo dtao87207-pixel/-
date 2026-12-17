@@ -125,4 +125,12 @@ public class BlogController {
         });
         return Result.ok(records);
     }
+
+    /**
+     * 开发点赞排行榜
+     */
+    @GetMapping("/like/{id}")
+    public Result queryLikeBlog(@PathVariable("id") Long id) {
+        return Result.ok(blogService.getUpTop5(id));
+    }
 }

@@ -16,4 +16,6 @@ public interface IBlogService extends IService<Blog> {
     void updateWithId(Long id);
 
     Boolean isLike(Long id);
+
+    Object getUpTop5(Long id);
 }

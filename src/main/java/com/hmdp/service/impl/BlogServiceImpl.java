@@ -1,15 +1,24 @@
 package com.hmdp.service.impl;
 
+import cn.hutool.core.bean.BeanUtil;
+import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
+import com.hmdp.entity.User;
 import com.hmdp.mapper.BlogMapper;
 import com.hmdp.service.IBlogService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.utils.UserHolder;
+import org.springframework.beans.BeanUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -24,6 +33,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     @Resource
     private StringRedisTemplate stringRedisTemplate;
 
+    @Resource
+    private  UserServiceImpl userServiceImpl;
     //构建redis Key
     String Key = "blog:liked:";
 
@@ -39,8 +50,11 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         }
         //判断是否在Redis中存在
         Long userId = user.getId();
-        Boolean b = stringRedisTemplate.opsForSet().isMember(Key+id, userId.toString());
-        return b;
+        Double score = stringRedisTemplate.opsForZSet().score(Key + id, userId.toString());
+        if(score==null){
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -54,7 +68,7 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         String key=Key+id;
 
         //判断是否点赞----在redis中是否存在
-        Boolean b = stringRedisTemplate.opsForSet().isMember(key+id, userId.toString());
+        Boolean b = isLike(id);
         //是：-1
         if (b) {
 
@@ -65,7 +79,7 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
                     .update();
             if (success) {
                 //删除点赞
-                stringRedisTemplate.opsForSet().remove(key, userId.toString());
+                stringRedisTemplate.opsForZSet().remove(key, userId.toString());
 
             }
         }
@@ -77,8 +91,35 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
                     .eq("id", id)
                     .update();
             if (success) {
-                stringRedisTemplate.opsForSet().add(key, userId.toString());
+                stringRedisTemplate.opsForZSet().add(key, userId.toString(),System.currentTimeMillis());
             }
         }
+    }
+
+    /**
+     * 获取排行榜前5的用户
+     * @param id
+     * @return
+     */
+    public Object getUpTop5(Long id) {
+        //从Rdis中获取前5名用户ID
+        Set<String> range = stringRedisTemplate.opsForZSet().range(Key + id, 0, 4);
+        if(range==null){
+            return null;
+        }
+        //获取用户ID
+        List<Long> list = range.stream()
+                .map(Long::valueOf)
+                .collect(Collectors.toList());
+        // 从User表中由UserID得到具体的User列表
+        List<User> users = userServiceImpl.listByIds(list);
+        users.sort(Comparator.comparingInt(
+                user-> list.indexOf(user.getId())
+        ));
+        //返回
+        List<UserDTO> list1=new ArrayList<>();
+        BeanUtils.copyProperties(users, list1);
+        return Result.ok(list1);
+
     }
 }
