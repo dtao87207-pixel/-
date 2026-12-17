@@ -9,12 +9,10 @@ import com.hmdp.mapper.BlogMapper;
 import com.hmdp.service.IBlogService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.utils.UserHolder;
-import org.springframework.beans.BeanUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -98,10 +96,11 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
 
     /**
      * 获取排行榜前5的用户
+     *
      * @param id
      * @return
      */
-    public Object getUpTop5(Long id) {
+    public Result getUpTop5(Long id) {
         //从Rdis中获取前5名用户ID
         Set<String> range = stringRedisTemplate.opsForZSet().range(Key + id, 0, 4);
         if(range==null){
@@ -113,12 +112,13 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
                 .collect(Collectors.toList());
         // 从User表中由UserID得到具体的User列表
         List<User> users = userServiceImpl.listByIds(list);
+
+        //排序
         users.sort(Comparator.comparingInt(
                 user-> list.indexOf(user.getId())
         ));
         //返回
-        List<UserDTO> list1=new ArrayList<>();
-        BeanUtils.copyProperties(users, list1);
+        List<UserDTO> list1=BeanUtil.copyToList(users, UserDTO.class);
         return Result.ok(list1);
 
     }

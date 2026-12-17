@@ -129,8 +129,8 @@ public class BlogController {
     /**
      * 开发点赞排行榜
      */
-    @GetMapping("/like/{id}")
+    @GetMapping("/likes/{id}")
     public Result queryLikeBlog(@PathVariable("id") Long id) {
-        return Result.ok(blogService.getUpTop5(id));
+        return blogService.getUpTop5(id);
     }
 }
