@@ -52,6 +52,12 @@ public class BlogController {
         return Result.ok(blog.getId());
     }
 
+
+    /**
+     * 获取笔记详情
+     * @param id
+     * @return
+     */
     @GetMapping("/{id}")
     public Result queryBolgById(@PathVariable Long id) {
         //查询是否存在该笔记
@@ -69,17 +75,24 @@ public class BlogController {
 
         blog.setIcon(icon);
         blog.setName(nickName);
+
+        //是否点赞
+        Boolean isLike = blogService.isLike(id);
+        blog.setIsLike(isLike);
         //返回完整的blog对象
         return Result.ok(blog);
     }
 
 
-
+    /**
+     * 实现点赞功能
+     * @param id
+     * @return
+     */
     @PutMapping("/like/{id}")
     public Result likeBlog(@PathVariable("id") Long id) {
         // 修改点赞数量
-        blogService.update()
-                .setSql("liked = liked + 1").eq("id", id).update();
+        blogService.updateWithId(id);
         return Result.ok();
     }
 
