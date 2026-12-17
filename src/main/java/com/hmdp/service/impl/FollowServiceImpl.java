@@ -105,7 +105,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
         //将类型转换为Long
         List<Long> list = intersect.stream().map(Long::valueOf).collect(Collectors.toList());
 
-        //利用得到的id,查表，并组成List，返回
+        //利用得到的id，组成List，并建立DTO返回
         List<User> userList = userServiceImpl.listByIds(list);
         List<UserDTO> userDTOS = BeanUtil.copyToList(userList, UserDTO.class);
         return  Result.ok(userDTOS);

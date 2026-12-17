@@ -4,15 +4,19 @@ import cn.hutool.core.bean.BeanUtil;
 import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
+import com.hmdp.entity.Follow;
 import com.hmdp.entity.User;
 import com.hmdp.mapper.BlogMapper;
 import com.hmdp.service.IBlogService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.utils.UserHolder;
+import org.apache.tomcat.jni.Local;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -35,6 +39,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     private  UserServiceImpl userServiceImpl;
     //构建redis Key
     String Key = "blog:liked:";
+    @Autowired
+    private FollowServiceImpl followServiceImpl;
 
     /**
      * 查询是否点赞
@@ -121,5 +127,30 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         List<UserDTO> list1=BeanUtil.copyToList(users, UserDTO.class);
         return Result.ok(list1);
 
+    }
+
+    /**
+     * 发布笔记
+     * @param blog
+     * @return
+     */
+    public Result saveWithBlog(Blog blog) {
+        //获取用户ID
+        Long userId = UserHolder.getUser().getId();
+        blog.setUserId(userId);
+        //保存到数据库
+        save(blog);
+        //接下来时推送功能
+
+        //查询当前达人的所有粉丝
+        List<Follow> followUserId = followServiceImpl.query()
+                .eq("follow_user_id", userId)
+                .list();
+
+        //遍历所有粉丝，给所有粉丝写入收件箱
+        for(Follow list:followUserId){
+            stringRedisTemplate.opsForZSet().add(Key+list.getId(),blog.getId().toString(),System.currentTimeMillis());
+        }
+        return Result.ok(blog.getId());
     }
 }

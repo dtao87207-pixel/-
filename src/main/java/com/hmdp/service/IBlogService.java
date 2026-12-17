@@ -19,4 +19,6 @@ public interface IBlogService extends IService<Blog> {
     Boolean isLike(Long id);
 
     Result getUpTop5(Long id);
+
+    Result saveWithBlog(Blog blog);
 }
