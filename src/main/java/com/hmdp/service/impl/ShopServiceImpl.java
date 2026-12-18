@@ -145,10 +145,10 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
      */
     public Result queryShopByType(Integer typeId, Integer current, Double x, Double y) {
         //判断经纬度是否为空
-        if(x==null&&y==null){
+        if(x==null||y==null){
             //1.1如果为空：普通分页并返回结果
             Page<Shop> page = query()
-                    .eq("typeId", typeId)
+                    .eq("type_id", typeId)
                     .page(new Page<>(current, SystemConstants.DEFAULT_PAGE_SIZE));
             return Result.ok(page.getRecords());
         }

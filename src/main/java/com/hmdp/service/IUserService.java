@@ -34,4 +34,6 @@ public interface IUserService extends IService<User> {
     String login(LoginFormDTO loginForm, HttpSession session) throws Exception;
 
     Result sign();
+
+    Result signCount();
 }
