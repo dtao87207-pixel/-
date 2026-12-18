@@ -163,15 +163,21 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
      */
     @Override
     public Result quertBlogOfFollow(Long max, Integer offset) {
+        //1.获取当前用户的收件箱
         Long userId = UserHolder.getUser().getId();
         String key=FEED_KEY+userId;
+
+        //2.通过Redis进行滚动查询
         Set<ZSetOperations.TypedTuple<String>> typedTuples = stringRedisTemplate.opsForZSet().reverseRangeByScoreWithScores(key, 0, max, offset, 2);
-        if(typedTuples==null){
+        if(typedTuples==null|| typedTuples.isEmpty()){
             return null;
         }
+
+
+        //3.解析数据并计算下一次分页参数
         List<Long> ids=new ArrayList<>();
-        long minTime=0;
-        int os=0;//上一页偏移量
+        long minTime=0;//保存本次查询最小时间戳
+        int os=0;//下一页偏移量
         for(ZSetOperations.TypedTuple<String> tuple:typedTuples){
             //获取笔记id
             ids.add(Long.valueOf(tuple.getValue()));
@@ -186,13 +192,18 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
                 os=1;
             }
         }
+        //判断本次查询结果是否与前端传入的数据一致，如果一致则累加
         if(minTime==max){
             os+=offset;
         }
+
+        //4.批量查询Mysql并恢复排序
         List<Blog> blogs = listByIds(ids);
         blogs.sort(Comparator.comparing(
                 blog->ids.indexOf((blog.getId()))
         ));
+
+        //补充笔记的额外信息，包括笔记的姓名，图像，点赞
         for(Blog blog:blogs){
             User user=userServiceImpl.getById(blog.getUserId());
             if(user!=null){
@@ -201,6 +212,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
             }
             blog.setIsLike(isLike(blog.getId()));
         }
+
+        //封装滚动分页结果并返回到前端
         ScrollResult scrollResult = new ScrollResult();
         scrollResult.setList(blogs);
         scrollResult.setOffset(os);

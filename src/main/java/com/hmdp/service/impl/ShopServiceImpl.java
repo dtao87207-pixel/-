@@ -3,17 +3,26 @@ package com.hmdp.service.impl;
 import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hmdp.dto.Result;
 import com.hmdp.entity.Shop;
 import com.hmdp.mapper.ShopMapper;
 import com.hmdp.service.IShopService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.utils.RedisConstants;
+import com.hmdp.utils.SystemConstants;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.geo.Distance;
+import org.springframework.data.geo.GeoResult;
+import org.springframework.data.geo.GeoResults;
+import org.springframework.data.redis.connection.RedisGeoCommands;
+import org.springframework.data.redis.core.RedisCommand;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.domain.geo.GeoReference;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -126,6 +135,93 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
 
     }
 
+    /**
+     * 附近商户查询
+     * @param typeId
+     * @param current
+     * @param x
+     * @param y
+     * @return
+     */
+    public Result queryShopByType(Integer typeId, Integer current, Double x, Double y) {
+        //判断经纬度是否为空
+        if(x==null&&y==null){
+            //1.1如果为空：普通分页并返回结果
+            Page<Shop> page = query()
+                    .eq("typeId", typeId)
+                    .page(new Page<>(current, SystemConstants.DEFAULT_PAGE_SIZE));
+            return Result.ok(page.getRecords());
+        }
+
+        //1.2如果不为空
+
+        //2.1计算分页范围
+        int from=(current-1)*SystemConstants.DEFAULT_PAGE_SIZE;
+        int to=(current)*SystemConstants.DEFAULT_PAGE_SIZE;
+        //执行GEO
+        String key = "GEO:" + typeId;
+
+        GeoResults<RedisGeoCommands.GeoLocation<String>> results =
+                stringRedisTemplate.opsForGeo().search(
+                        key,
+                        GeoReference.fromCoordinate(x, y),
+                        new Distance(5000),
+                        RedisGeoCommands.GeoSearchCommandArgs
+                                .newGeoSearchArgs()
+                                .includeDistance()
+                                .sortAscending()
+                                .limit(to)
+                );
+        //解析查询结果
+        if(results==null){
+            return Result.ok(Collections.emptyList());
+        }
+
+        // 8. 创建商户ID集合和距离映射集合
+        List<Long> ids = new ArrayList<>();
+        Map<String, Distance> distanceMap = new HashMap<>();
+        List<GeoResult<RedisGeoCommands.GeoLocation<String>>> list =
+                results.getContent();
+
+        //判断当前页是否还有数据
+        if(list.size()<=from){
+            return Result.ok(Collections.emptyList());
+        }
+
+        list.stream().skip(from).forEach(result -> {
+
+            // 获取商户ID
+            String shopId = result.getContent().getName();
+
+            // 保存商户ID
+            ids.add(Long.valueOf(shopId));
+
+            // 获取距离
+            Distance distance = result.getDistance();
+
+            // 保存商户ID与距离的对应关系
+            distanceMap.put(shopId, distance);
+        });
+        // 10. 将ID集合转换为字符串，用于MySQL排序
+        String idStr = StrUtil.join(",", ids);
+
+        // 11. 根据ID批量查询商户，并保持Redis中的排序
+        List<Shop> shops = query()
+                .in("id", ids)
+                .last("ORDER BY FIELD(id," + idStr + ")")
+                .list();
+
+        // 12. 将距离信息填充到商户对象中
+        for (Shop shop : shops) {
+            Distance distance = distanceMap.get(shop.getId().toString());
+            shop.setDistance(distance.getValue());
+        }
+
+        // 13. 返回查询结果
+        return Result.ok(shops);
+
+
+    }
 
     //创建锁
     private boolean trylock(Long id){

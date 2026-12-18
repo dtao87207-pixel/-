@@ -9,6 +9,8 @@ import com.hmdp.utils.RedisIDWorker;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.geo.Point;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -24,6 +26,9 @@ class HmDianPingApplicationTests {
     private RedisIDWorker redisIDWorker;
 
     private ExecutorService es= Executors.newFixedThreadPool(500);
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
+
     @Test
     void testIdWorker() throws InterruptedException {
         CountDownLatch countDownLatch = new CountDownLatch(300);
@@ -103,5 +108,24 @@ class HmDianPingApplicationTests {
             System.out.println(shop);
         }
     }
+
+    /**
+     * 导入商户地理位置数据
+     */
+    @Test
+    void loadShopDate(){
+        //获取所用商户数据
+        List<Shop> shopList = shopService.list();
+        //遍历，获取商户ID，拼接Redis KEY
+        String GEO_KEY="GEO:";
+        //获取商户ID，经纬度，写入GEO
+        for(Shop shop:shopList){
+            stringRedisTemplate.opsForGeo()
+                    .add(GEO_KEY+shop.getTypeId(),
+                            new Point(shop.getX(),shop.getY()),
+                            shop.getId().toString());
+        }
+    }
+
 
 }

@@ -7,17 +7,21 @@ import cn.hutool.core.util.RandomUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.dto.LoginFormDTO;
+import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.User;
 import com.hmdp.mapper.UserMapper;
 import com.hmdp.service.IUserService;
 import com.hmdp.utils.RegexUtils;
+import com.hmdp.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpSession;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -113,5 +117,26 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             stringRedisTemplate.opsForHash().putAll(tokenKey,map);
             stringRedisTemplate.expire(tokenKey, 30, TimeUnit.MINUTES);
         return token;
+    }
+
+    /**
+     * 签到功能
+     * @return
+     */
+    public Result sign(){
+        Long userId = UserHolder.getUser().getId();
+        //获取当前日期
+        LocalDateTime now = LocalDateTime.now();
+        //获取当前年月
+        String date = now.format(DateTimeFormatter.ofPattern("yyyyMM"));
+        //获取今天是本月第几天
+        int dayOfMonth = now.getDayOfMonth();
+        //计算偏移量
+        int offset=dayOfMonth-1;
+        //拼接Redis key
+        String key="sign:"+userId+date;
+        //操作BitMap
+        Boolean b = stringRedisTemplate.opsForValue().setBit(key, offset, true);
+        return Result.ok(b);
     }
 }
